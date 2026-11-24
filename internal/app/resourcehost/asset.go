@@ -160,8 +160,13 @@ func bundleUI(root *os.Root, namespace string) (*httpapi.ResourceUI, error) {
 		return nil, nil //nolint:nilnil // a module that declares no ui block draws nothing.
 	}
 
+	entry := ""
+	if declared.Entry != "" {
+		entry = httpapi.ModuleUIPath(namespace) + declared.Entry
+	}
+
 	return &httpapi.ResourceUI{
-		EntryURL:    httpapi.ModuleUIPath(namespace) + declared.Entry,
+		EntryURL:    entry,
 		Library:     declared.Library,
 		Contributes: contributesOf(declared.Contributes),
 		Exports:     exportsOf(declared.Exports),
