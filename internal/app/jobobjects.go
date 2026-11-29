@@ -14,6 +14,7 @@ package app
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
 	"slices"
 
@@ -21,6 +22,7 @@ import (
 	"github.com/prusa3d/prusa-connect/internal/transport/http/httpapi"
 	"github.com/prusa3d/prusa-connect/sdk/connectorapi"
 	"github.com/prusa3d/prusa-connect/sdk/deviceapi"
+	"github.com/prusa3d/prusa-connect/sdk/event"
 )
 
 // jobObjectsPath is where a driver reports the objects.
@@ -136,4 +138,48 @@ func renderJobObjects(document string) (*int, []httpapi.JobObject) {
 	count := held.Count
 
 	return &count, held.Objects
+}
+
+// restoreJobObjects puts the set of objects the store holds for a running
+// print back on the device's tree, as though the machine had reported it, and
+// reports whether the tree now holds a set.
+//
+// xbuddy firmware reports the set when it changes and never again: on a new
+// connection it marks the set as sent (Prusa-Firmware-Buddy,
+// src/connect/planner.cpp, Planner::reset). A machine that comes back to a
+// restarted server mid-print therefore says nothing about its objects until
+// one of them changes, and the page would offer none to cancel. The stored set
+// is the last thing the machine said, and the machine's next report replaces
+// it. A set the machine has already reported is left as it is.
+func (d *devices) restoreJobObjects(ctx context.Context, id string, document string) bool {
+	var held jobObjects
+	if json.Unmarshal([]byte(document), &held) != nil || len(held.Objects) == 0 {
+		// Nothing to restore, and nothing to try again.
+		return true
+	}
+
+	objects := make([]connectorapi.JobObject, 0, len(held.Objects))
+	for _, object := range held.Objects {
+		objects = append(objects, connectorapi.JobObject{ID: object.ID, Name: object.Name, Cancelled: object.Cancelled})
+	}
+
+	encoded, err := json.Marshal(objects)
+	if err != nil {
+		return true
+	}
+
+	d.mu.Lock()
+	entry := d.entries[id]
+	d.mu.Unlock()
+
+	if entry == nil {
+		return false
+	}
+
+	kept, written := entry.recordIfAbsent(connectorapi.StatePatch{Path: jobObjectsPath, Value: encoded})
+	if written {
+		d.publish(ctx, entry.id, event.TypeDeviceTelemetrySampled, event.ClassTelemetry, kept.Path, sampleOf(kept))
+	}
+
+	return true
 }

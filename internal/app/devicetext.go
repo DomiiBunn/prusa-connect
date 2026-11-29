@@ -97,6 +97,25 @@ func (e *device) record(patch connectorapi.StatePatch) (connectorapi.StatePatch,
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
+	return e.notePatchLocked(patch)
+}
+
+// recordIfAbsent is record for a node the tree does not hold yet, checked and
+// written under one lock, so a report the machine sends in between is never
+// overwritten. It reports false, and writes nothing, for a node already there.
+func (e *device) recordIfAbsent(patch connectorapi.StatePatch) (connectorapi.StatePatch, bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	if _, held := e.state[patch.Path]; held {
+		return patch, false
+	}
+
+	return e.notePatchLocked(patch)
+}
+
+// notePatchLocked is record with e.mu held.
+func (e *device) notePatchLocked(patch connectorapi.StatePatch) (connectorapi.StatePatch, bool) {
 	// The frame is what says the machine is still there, whether or not this
 	// path changed anything.
 	e.lastSeen = time.Now()

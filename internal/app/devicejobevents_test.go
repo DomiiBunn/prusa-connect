@@ -441,3 +441,80 @@ func TestAFilamentReadingReachesTheSettledFrame(t *testing.T) {
 		require.Equal(t, int64(1840), settled.TimePrintingS)
 	})
 }
+
+// A machine that comes back to a restarted server mid-print reports its
+// objects only when one of them changes. The set the store holds is put back
+// on the tree, and the row keeps it, so the page still offers them.
+func TestTheObjectsOfAPrintOutliveARestart(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		plane, _, _ := planeBusAndGraph(t)
+		id, session := arriveWithSession(t, plane, "SIM-JOB-OBJECTS")
+
+		reportPrint(t, plane, session, map[string]string{
+			"/state":       `"PRINTING"`,
+			"/job/id":      `"12"`,
+			"/job/path":    `"usb/plate.bgcode"`,
+			"/job/objects": `[{"id":0,"cancelled":true},{"id":1,"cancelled":false}]`,
+		})
+
+		// The restart: nothing announced, and a tree that holds no objects.
+		clear(plane.announcedJobs)
+
+		plane.mu.Lock()
+		entry := plane.entries[id]
+		plane.mu.Unlock()
+
+		entry.mu.Lock()
+		delete(entry.state, jobObjectsPath)
+		entry.mu.Unlock()
+
+		reportPrint(t, plane, session, map[string]string{"/job/progress": `61`})
+
+		entry.mu.Lock()
+		restored := string(entry.state[jobObjectsPath])
+		entry.mu.Unlock()
+
+		require.JSONEq(t, `[{"id":0,"cancelled":true},{"id":1,"cancelled":false}]`, restored)
+
+		stored, err := plane.records.DeviceJobs(t.Context(), id, currentAndLastJobs)
+		require.NoError(t, err)
+		require.NotEmpty(t, stored)
+		require.Contains(t, stored[0].Objects, `"cancelled":true`, "the row lost the objects")
+	})
+}
+
+// The machine's own report outranks the store's: a set it sends after the
+// restart is the one the tree keeps.
+func TestTheObjectsAMachineReportsOutrankTheStored(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		plane, _, _ := planeBusAndGraph(t)
+		id, session := arriveWithSession(t, plane, "SIM-JOB-OBJECTS-OWN")
+
+		reportPrint(t, plane, session, map[string]string{
+			"/state":       `"PRINTING"`,
+			"/job/id":      `"13"`,
+			"/job/path":    `"usb/plate.bgcode"`,
+			"/job/objects": `[{"id":0,"cancelled":false}]`,
+		})
+
+		clear(plane.announcedJobs)
+
+		reportPrint(t, plane, session, map[string]string{
+			"/job/objects": `[{"id":0,"cancelled":true}]`,
+		})
+
+		plane.mu.Lock()
+		entry := plane.entries[id]
+		plane.mu.Unlock()
+
+		entry.mu.Lock()
+		held := string(entry.state[jobObjectsPath])
+		entry.mu.Unlock()
+
+		require.JSONEq(t, `[{"id":0,"cancelled":true}]`, held)
+	})
+}

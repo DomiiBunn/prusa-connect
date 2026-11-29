@@ -127,6 +127,10 @@ type jobAnnouncement struct {
 	// warmed says the layout of the print's file has been asked for. See
 	// warmLayout.
 	warmed bool
+	// objects is the set of objects the store holds for this print, read when
+	// this process first sees a print the store already has. See
+	// restoreJobObjects.
+	objects string
 }
 
 // jobFrames is what one row still owes the bus.
@@ -147,6 +151,9 @@ type jobFrames struct {
 	// page asks for it. warmedBefore says an earlier flush did.
 	warm         bool
 	warmedBefore bool
+	// restoreObjects is the stored set of objects the tree lost, to put back
+	// once the row is written. See restoreJobObjects.
+	restoreObjects string
 }
 
 // halfApplied reports whether this row comes from a reading the machine has
@@ -180,7 +187,7 @@ func (d *devices) jobEventsOwed(
 ) []jobFrames {
 	owed := make([]jobFrames, 0, len(rows))
 
-	for _, row := range rows {
+	for at, row := range rows {
 		frames := jobFrames{row: row, facts: facts[row.DeviceID]}
 
 		held, known := d.announcedJobs[row.DeviceID]
@@ -206,6 +213,15 @@ func (d *devices) jobEventsOwed(
 		// not name its file yet is read on the flush that does.
 		frames.warm = !warmed && row.Ended.IsZero() && !halfApplied(row) && row.Path != ""
 		frames.warmedBefore = warmed
+
+		// A machine that came back to this server mid-print says nothing more
+		// about its objects until one of them changes, so the set the store
+		// holds stays on the row, and goes back on the tree once it is written.
+		if !fresh && row.Objects == "" && held.objects != "" && row.Ended.IsZero() {
+			rows[at].Objects = held.objects
+			frames.row.Objects = held.objects
+			frames.restoreObjects = held.objects
+		}
 
 		// The start the row holds, which is the first write's and not this
 		// reading's. A print this process found already open keeps the moment
@@ -243,7 +259,9 @@ func (d *devices) readAnnouncement(ctx context.Context, row devicestore.PrinterJ
 			continue
 		}
 
-		return jobAnnouncement{jobID: job.JobID, started: job.Started, settled: !job.Ended.IsZero()}
+		return jobAnnouncement{
+			jobID: job.JobID, started: job.Started, settled: !job.Ended.IsZero(), objects: job.Objects,
+		}
 	}
 
 	return jobAnnouncement{}
@@ -273,6 +291,14 @@ func (d *devices) publishJobEvents(ctx context.Context, owed []jobFrames) {
 			d.warmLayout(frames.row.DeviceID, frames.row.Path)
 		}
 
+		// A set that could not go back on the tree yet, such as for a device
+		// whose entry is not in the plane yet, stays on the announcement, so
+		// the next flush keeps it on the row and tries again.
+		pending := ""
+		if frames.restoreObjects != "" && !d.restoreJobObjects(ctx, frames.row.DeviceID, frames.restoreObjects) {
+			pending = frames.restoreObjects
+		}
+
 		if frames.settled {
 			d.publishJob(ctx, frames.row.DeviceID, event.TypeDeviceJobSettled, frames.row.JobID,
 				frameOf(settledJobOf(frames.row, frames.facts)))
@@ -284,6 +310,7 @@ func (d *devices) publishJobEvents(ctx context.Context, owed []jobFrames) {
 			settled:      frames.settled || frames.settledBefore || !frames.row.Ended.IsZero(),
 			startPending: frames.holdStart,
 			warmed:       frames.warm || frames.warmedBefore,
+			objects:      pending,
 		}
 	}
 
