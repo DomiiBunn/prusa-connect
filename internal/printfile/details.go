@@ -85,9 +85,11 @@ const maxKeyBytes = len(keyEstimatedNormal)
 const maxValueBytes = 4 << 10
 
 // maxObjectsInfoBytes bounds the one value that is larger: the outline of
-// every object on the bed. A plate of a few dozen objects fits, and a value
-// longer than this is dropped unparsed.
-const maxObjectsInfoBytes = 16 << 10
+// every object on the bed. PrusaSlicer writes a detailed part's outline in
+// hundreds of points, so three figurines took 13 KB. A full plate of a few
+// dozen such parts fits, and a value longer than this is dropped unparsed. The
+// outlines are made smaller when they are read, see simplifyOutline.
+const maxObjectsInfoBytes = 512 << 10
 
 // The units a slicer writes a duration in.
 const (

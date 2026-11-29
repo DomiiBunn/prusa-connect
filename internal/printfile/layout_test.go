@@ -1,9 +1,13 @@
 package printfile
 
 import (
+	"math"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // A printer hands on the two headers as the file wrote them. They are read
@@ -56,4 +60,37 @@ func TestLayoutOfReadsTheHeadersAPrinterSends(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A detailed outline is kept in at most maxOutlinePoints points that still
+// follow its shape, and the layout written back as headers reads back the
+// same.
+func TestADetailedOutlineIsMadeSmallerAndReadsBackTheSame(t *testing.T) {
+	t.Parallel()
+
+	var polygon []string
+
+	const points = 720
+	for at := range points {
+		angle := 2 * math.Pi * float64(at) / points
+		// A circle of radius 20 with a ripple, as a scanned part has.
+		radius := 20 + 0.05*math.Sin(angle*40)
+		polygon = append(polygon, "["+strconv.FormatFloat(100+radius*math.Cos(angle), 'f', 3, 64)+
+			","+strconv.FormatFloat(100+radius*math.Sin(angle), 'f', 3, 64)+"]")
+	}
+
+	layout := LayoutOf(`{"objects":[{"name":"Round","polygon":[`+strings.Join(polygon, ",")+`]}]}`,
+		"0x-9,360x-9,360x351,0x351")
+
+	require.Len(t, layout.Objects, 1)
+	outline := layout.Objects[0].Polygon
+	require.LessOrEqual(t, len(outline), maxOutlinePoints)
+	require.GreaterOrEqual(t, len(outline), 16, "the circle lost its shape")
+
+	for _, point := range outline {
+		require.InDelta(t, 20, math.Hypot(point.X-100, point.Y-100), 0.2, "a kept point is off the circle")
+	}
+
+	objectsInfo, bedShape := layout.Headers()
+	require.Equal(t, layout, LayoutOf(objectsInfo, bedShape))
 }

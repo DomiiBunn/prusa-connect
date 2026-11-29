@@ -69,6 +69,8 @@ func parseObjectsInfo(value string) ([]LabelledObject, error) {
 
 			out[i].Polygon = append(out[i].Polygon, Point{X: point[0], Y: point[1]})
 		}
+
+		out[i].Polygon = simplifyOutline(out[i].Polygon)
 	}
 
 	return out, nil

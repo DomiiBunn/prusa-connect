@@ -561,10 +561,11 @@ const (
 )
 
 // The longest objects_info and bed_shape kept. The outlines of a full plate
-// are tens of kilobytes, and the host bounds the value again when it parses
-// it. These only stop one file from holding more than a frame's worth.
+// of detailed parts are hundreds of kilobytes, and the host bounds the value
+// again when it parses it. These only stop one file from holding more than
+// half a frame.
 const (
-	maxObjectsInfoText = 64 << 10
+	maxObjectsInfoText = 512 << 10
 	maxBedShapeText    = 1 << 10
 )
 

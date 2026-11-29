@@ -167,8 +167,9 @@ func layoutDiskOf(ctx context.Context, core config.Core, logger *slog.Logger) *t
 }
 
 // layoutHeaders is what the disk keeps of one version of a file: the two
-// headers as the printer sent them. They are parsed again when they are read
-// back, with the bounds a fresh answer passes, because they are the file's.
+// headers, written back from the layout read out of what the printer sent.
+// They are parsed again when they are read back, with the bounds a fresh
+// answer passes, because a file on disk can be changed under the server.
 type layoutHeaders struct {
 	ObjectsInfo string `json:"objects_info,omitempty"`
 	BedShape    string `json:"bed_shape,omitempty"`
@@ -177,9 +178,14 @@ type layoutHeaders struct {
 // keepLayout holds where the objects of one version of a file lie, in memory
 // and on disk.
 func (d *devices) keepLayout(key previewKey, file connectorapi.File) {
-	d.layouts.put(key, printfile.LayoutOf(file.ObjectsInfo, file.BedShape))
+	layout := printfile.LayoutOf(file.ObjectsInfo, file.BedShape)
+	d.layouts.put(key, layout)
 
-	raw, err := json.Marshal(layoutHeaders{ObjectsInfo: file.ObjectsInfo, BedShape: file.BedShape})
+	// The disk keeps the layout as it was read, outlines made smaller, and
+	// not the text the printer sent.
+	objectsInfo, bedShape := layout.Headers()
+
+	raw, err := json.Marshal(layoutHeaders{ObjectsInfo: objectsInfo, BedShape: bedShape})
 	if err == nil {
 		d.layoutDisk.putRaw(key, raw)
 	}
