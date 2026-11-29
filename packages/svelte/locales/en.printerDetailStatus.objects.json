@@ -1,0 +1,16 @@
+{
+  "printerDetailStatus.objects.cancel": "Cancel",
+  "printerDetailStatus.objects.cancelNamed": "Cancel {name}",
+  "printerDetailStatus.objects.cancelled": "Cancelled",
+  "printerDetailStatus.objects.cancelledCount": "{count} cancelled",
+  "printerDetailStatus.objects.confirm.action": "Cancel the object",
+  "printerDetailStatus.objects.confirm.detail": "The printer skips this object for the rest of the print and keeps printing the others. A cancelled object cannot be printed again in this print.",
+  "printerDetailStatus.objects.confirm.keep": "Keep printing",
+  "printerDetailStatus.objects.confirm.title": "Cancel {name}?",
+  "printerDetailStatus.objects.heading": "Objects",
+  "printerDetailStatus.objects.mapFailed": "The positions of the objects could not be read: {reason}",
+  "printerDetailStatus.objects.mapLoading": "Reading where the objects are on the bed.",
+  "printerDetailStatus.objects.noMap": "The file does not say where its objects are on the bed.",
+  "printerDetailStatus.objects.printing": "{count, plural, one {# object printing} other {# objects printing}}",
+  "printerDetailStatus.objects.unnamed": "Object {number}"
+}

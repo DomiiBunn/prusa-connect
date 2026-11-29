@@ -7,6 +7,7 @@ import type { SendsIndicatorRow } from '../../sends-indicator';
 import type { SaveToStorageProps } from '../save-to-storage';
 import type { PrinterHistorySource, PrintRow } from '../info/types';
 import type { CommandPort, TelemetrySource } from '../types';
+import type { PrintLayoutSource } from './print-objects/types';
 
 /** What the panel reads of the files on their way to this printer, and how it stops one. */
 export type PrinterTransferSource = Pick<Transfers, 'inFlight' | 'stop'>;
@@ -71,6 +72,11 @@ export interface PrinterStatusPanelProps {
   checkingStorages?: boolean | undefined;
   /** Asks the printer again for its storages. */
   onRecheck?: (() => void) | undefined;
+  /**
+   * Where the objects of the running print lie on the bed. Without it the
+   * objects card draws the list alone.
+   */
+  layout?: PrintLayoutSource | undefined;
 }
 
 export interface StatusJob {

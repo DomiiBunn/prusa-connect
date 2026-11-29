@@ -14,6 +14,7 @@ import type { ReadonlyFleet } from '../domain/fleet';
 import {
   DIALOG_PATHS,
   JOB_DISPLAY_PATH,
+  JOB_OBJECTS_PATH,
   JOB_PATH_PATH,
   JOB_PROGRESS_PATH,
   JOB_STATE_PATH,
@@ -106,6 +107,7 @@ const FLEET_PATHS: ReadonlySet<string> = new Set([
   JOB_PROGRESS_PATH,
   JOB_STATE_PATH,
   JOB_TIME_REMAINING_PATH,
+  JOB_OBJECTS_PATH,
   ...DIALOG_PATHS,
 ]);
 
@@ -197,8 +199,52 @@ export const withdrawnOriginOf = (
 interface Reading {
   readonly path: string;
   /** `null` is the core removing the node, which is not a reading of zero. */
-  readonly value: number | string | boolean | readonly string[] | null;
+  readonly value:
+    | number
+    | string
+    | boolean
+    | readonly string[]
+    | readonly PrintObjectReading[]
+    | null;
 }
+
+/** One object of the print, as `/job/objects` carries it. */
+type PrintObjectReading = NonNullable<
+  NonNullable<Device['job']>['objects']
+>[number];
+
+/**
+ * The objects of the print, or undefined for a value that is not a list of
+ * `{ id, cancelled }`, each with the name the machine gave it when it gave
+ * one. The frame is the machine's, so each member is checked.
+ */
+const objectsOf = (value: unknown): PrintObjectReading[] | undefined => {
+  if (!Array.isArray(value)) return undefined;
+
+  const out: PrintObjectReading[] = [];
+  for (const item of value as unknown[]) {
+    if (typeof item !== 'object' || item === null) return undefined;
+    const object = item as {
+      id?: unknown;
+      cancelled?: unknown;
+      name?: unknown;
+    };
+    if (
+      typeof object.id !== 'number' ||
+      !Number.isInteger(object.id) ||
+      typeof object.cancelled !== 'boolean'
+    ) {
+      return undefined;
+    }
+    out.push(
+      typeof object.name === 'string' && object.name !== ''
+        ? { id: object.id, cancelled: object.cancelled, name: object.name }
+        : { id: object.id, cancelled: object.cancelled },
+    );
+  }
+
+  return out;
+};
 
 /**
  * Reads one telemetry frame. The core publishes no payload schema, so every
@@ -224,6 +270,13 @@ export const readingOf = (payload: unknown): Reading | undefined => {
     typeof value === 'boolean'
   ) {
     return { path: named.path, value };
+  }
+  if (named.path === JOB_OBJECTS_PATH) {
+    const objects = objectsOf(value);
+
+    return objects === undefined
+      ? undefined
+      : { path: named.path, value: objects };
   }
   if (
     Array.isArray(value) &&
@@ -287,14 +340,37 @@ export const withReading = (row: Device, reading: Reading): Device => {
     const state = Object.fromEntries(
       Object.entries(row.state).filter(([held]) => held !== path),
     );
+    if (path === JOB_OBJECTS_PATH && row.job !== undefined) {
+      const job = { ...row.job };
+      delete job.objects;
+
+      return { ...row, job, state };
+    }
 
     return { ...row, state };
+  }
+
+  const job = row.job ?? NO_PRINT;
+
+  // The objects are kept on the print, where the record carries them, and
+  // not in the state map, which holds readings and not lists of records.
+  if (path === JOB_OBJECTS_PATH) {
+    const objects = objectsOf(value);
+    if (objects === undefined) return row;
+
+    return {
+      ...row,
+      job: {
+        ...job,
+        objects,
+        object_count: Math.max(job.object_count ?? 0, objects.length),
+      },
+    };
   }
 
   const state = { ...row.state, [path]: value };
   if (path === STATE_PATH) return { ...row, state };
 
-  const job = row.job ?? NO_PRINT;
   const word = JOB_TEXT_FIELD[path];
   if (word !== undefined && typeof value === 'string') {
     return { ...row, job: { ...job, [word]: value }, state };

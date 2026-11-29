@@ -48,6 +48,7 @@
     wireStateOf,
   } from './presentation';
   import PrintControls from './print-controls.svelte';
+  import { PrintObjects } from './print-objects';
   import PrinterDialog from './printer-dialog.svelte';
   import type { PrinterStatusPanelProps } from './types';
 
@@ -74,6 +75,7 @@
     keep,
     checkingStorages,
     onRecheck,
+    layout,
   }: PrinterStatusPanelProps = $props();
 
   /** The one label treatment every block on this panel names its parts with. */
@@ -284,6 +286,11 @@
     );
   });
   const showBar = $derived(measured || finishedAt !== undefined);
+  // The objects of a print that is still on the bed, which is when one of
+  // them can be skipped. A printer that reports none draws no card.
+  const showsObjects = $derived(
+    split && (device.job?.objects?.length ?? 0) > 0,
+  );
   // A printer that holds no print, such as one asking for a person between
   // prints, has nothing to say beside its camera, so the camera takes the card.
   const cameraAlone = $derived(
@@ -644,6 +651,16 @@
         {/if}
       </CardContent>
     </Card>
+
+    {#if showsObjects}
+      <PrintObjects
+        {device}
+        {commands}
+        wireState={wireStateOf(telemetry, device)}
+        path={job.path}
+        {layout}
+      />
+    {/if}
 
     <FileAccess
       {device}

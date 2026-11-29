@@ -45,6 +45,27 @@ describe('ConfirmDialog', () => {
     );
   });
 
+  it('names the way out as the caller asks, and it still does nothing', async () => {
+    let confirmed = 0;
+    await render(ConfirmDialogProbe, {
+      props: {
+        dismissLabel: 'Keep printing',
+        onconfirm: () => {
+          confirmed += 1;
+        },
+      },
+    });
+    const panel = await openIt();
+
+    expect(() => inPanel(panel, 'Cancel')).toThrow();
+    await userEvent.click(inPanel(panel, 'Keep printing'));
+
+    await expect
+      .poll(() => document.body.querySelector('[role="alertdialog"]'))
+      .toBeNull();
+    expect(confirmed).toBe(0);
+  });
+
   it('confirms with the red button unless the act loses nothing', async () => {
     await render(ConfirmDialogProbe);
     const destructive = await openIt();

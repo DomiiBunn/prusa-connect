@@ -46,6 +46,19 @@
   />
 </Story>
 
+<!-- An act that is itself a cancel names the way out after what it keeps, so
+     the two buttons never both read Cancel. -->
+<Story name="A Cancel That Cannot Be Taken Back" asChild>
+  <ConfirmDialog
+    trigger={deleteTrigger}
+    title="Cancel knob.stl?"
+    description="The printer skips this object for the rest of the print and keeps printing the others."
+    confirmLabel="Cancel the object"
+    dismissLabel="Keep printing"
+    onConfirm={() => (confirmed += 1)}
+  />
+</Story>
+
 <!-- An act that loses nothing, such as an install or an update, confirms with
      the primary button instead of the red one. -->
 <Story name="An Act That Loses Nothing" asChild>

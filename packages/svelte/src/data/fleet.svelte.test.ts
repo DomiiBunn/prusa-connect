@@ -294,6 +294,34 @@ describe('Fleet', () => {
     expect(fleet?.device('printer-1')?.job?.progress).toBe(42);
   });
 
+  it('keeps the objects of the print current, and drops a frame that is not a list of them', async () => {
+    const { client } = fakeFleetClient([fakeDevice('printer-1')]);
+    const fleet = createFleet(client);
+    await fleet.load();
+
+    await fleet.apply(
+      sampled('printer-1', '/job/objects', [
+        { id: 0, cancelled: false, name: 'Cube' },
+        { id: 1, cancelled: true },
+      ]),
+    );
+    expect(fleet.device('printer-1')?.job?.objects).toEqual([
+      { id: 0, cancelled: false, name: 'Cube' },
+      { id: 1, cancelled: true },
+    ]);
+    expect(fleet.device('printer-1')?.job?.object_count).toBe(2);
+    expect(fleet.device('printer-1')?.state['/job/objects']).toBeUndefined();
+
+    const before = fleet.device('printer-1');
+    await fleet.apply(
+      sampled('printer-1', '/job/objects', [{ id: 'zero', cancelled: 1 }]),
+    );
+    expect(fleet.device('printer-1')).toBe(before);
+
+    await fleet.apply(sampled('printer-1', '/job/objects', null));
+    expect(fleet.device('printer-1')?.job?.objects).toBeUndefined();
+  });
+
   it('finds the row every write updates when two rows share an id', async () => {
     const { client } = fakeFleetClient([
       fakeDevice('printer-1', 'First'),

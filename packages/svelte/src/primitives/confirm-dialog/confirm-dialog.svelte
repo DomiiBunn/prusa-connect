@@ -49,6 +49,7 @@
     description,
     children,
     confirmLabel,
+    dismissLabel,
     onConfirm,
     confirmDisabled = false,
     variant = 'destructive',
@@ -80,7 +81,9 @@
       <!-- `lg` on both: this is the one dialog in the product where a mis-tap
            costs a file, and the two buttons have to be the same height or the
            pair reads as one control and one afterthought. -->
-      <AlertDialogCancel size="lg">{t('primitives.cancel')}</AlertDialogCancel>
+      <AlertDialogCancel size="lg"
+        >{dismissLabel ?? t('primitives.cancel')}</AlertDialogCancel
+      >
       <AlertDialogAction
         variant={variant === 'confirm' ? 'default' : 'destructive'}
         size="lg"

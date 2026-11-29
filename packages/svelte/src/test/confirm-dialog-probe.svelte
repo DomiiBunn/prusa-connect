@@ -14,6 +14,7 @@
     confirmDisabled?: boolean;
     variant?: 'destructive' | 'confirm';
     title?: string;
+    dismissLabel?: string;
   }
 
   let {
@@ -23,6 +24,7 @@
     onconfirm,
     confirmDisabled = false,
     variant,
+    dismissLabel,
   }: Props = $props();
 </script>
 
@@ -39,4 +41,5 @@
   onConfirm={() => onconfirm?.()}
   {confirmDisabled}
   {variant}
+  {dismissLabel}
 />

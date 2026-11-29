@@ -23,6 +23,12 @@ export interface ConfirmDialogProps {
   children?: Snippet | undefined;
   /** The verb, never "OK": Delete, Revoke, Flash, Stop the print. */
   confirmLabel: ConfirmText;
+  /**
+   * The button that closes it and does nothing. Cancel, unless the act it
+   * confirms is itself a cancel, where a second Cancel would read as the act:
+   * Keep printing.
+   */
+  dismissLabel?: string | undefined;
   onConfirm: () => void;
   /**
    * Holds the act back while what it would act on is still being read, so a

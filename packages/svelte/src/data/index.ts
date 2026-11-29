@@ -109,6 +109,7 @@ export {
   windowEndingNow,
 } from './services/history';
 export { JobDetail, type JobDetailClient } from './job-detail.svelte';
+export { PrintLayout, type PrintLayoutClient } from './print-layout.svelte';
 export {
   type DataFault,
   faultOf,
@@ -298,6 +299,8 @@ export {
   type CommandResult,
   type DeviceDetailClient,
   type DeviceEntry,
+  type DeviceFileObject,
+  type DeviceFileObjects,
   type DeviceJobs,
   type DeviceListing,
   DEVICE_FILES_EVENTS,

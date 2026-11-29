@@ -72,6 +72,36 @@ export const deviceThumbnailUrlOf = (
   return `${client.url}/api/v1/devices/${encodeURIComponent(deviceId)}/files/thumbnail?${query.toString()}`;
 };
 
+/**
+ * Where the objects of one print file on the printer lie on the bed, as the
+ * printer read them out of the file: each object's outline, and the printable
+ * area the file was sliced for.
+ */
+export type DeviceFileObjects = Awaited<
+  ReturnType<PrusaConnect['getDeviceFileObjects']>
+>;
+
+/** One object of that file, with its outline. */
+export type DeviceFileObject = NonNullable<
+  DeviceFileObjects['objects']
+>[number];
+
+/**
+ * Asks where the objects of one file on the printer lie. The path is the one
+ * the print names, short name and leading slash included: the core reads it
+ * against the listing it holds.
+ */
+export const readFileObjects = (
+  client: Pick<PrusaConnect, 'getDeviceFileObjects'>,
+  deviceId: string,
+  path: string,
+  signal?: AbortSignal,
+): Promise<DeviceFileObjects> =>
+  client.getDeviceFileObjects(
+    { path: { device_id: deviceId }, query: { path } },
+    signal,
+  );
+
 /** The newest prints that have ended on one printer, at most `limit` of them. */
 export const readRecentJobs = (
   client: Pick<PrusaConnect, 'listDeviceJobs'>,

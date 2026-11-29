@@ -17,6 +17,7 @@
     type HistoryClass,
     type SendOptions,
     LiveTelemetry,
+    PrintLayout,
     readDeviceGrants,
     thumbnailByLanding,
     type Transfers,
@@ -125,6 +126,8 @@
   // Read by the History tab when it opens.
   const commandLog = $derived(new DeviceCommandLog(client, deviceId));
   const detail = $derived(new DeviceDetail(client, deviceId));
+  // Where the objects of the print on the bed lie, read once per file.
+  const layout = $derived(new PrintLayout(client, deviceId));
   // A write is answered once the fleet row carries it, so the page draws what
   // the server now holds. The row is read on its own, because a list read
   // already on its way may have started before the write.
@@ -1012,6 +1015,7 @@
         onRecheck={recheckStorages}
         {uploads}
         {onCancelUpload}
+        {layout}
         loading={!fleet.loaded}
       />
       <SlotOutlet
