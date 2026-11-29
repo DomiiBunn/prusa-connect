@@ -110,6 +110,10 @@ type devices struct {
 	// the storage plane's cache, so core.preview_cache_bytes bounds both. A
 	// plane built without one asks the printer every time.
 	previews *previewCache
+	// layouts holds where the objects of the printers' files lie on the bed,
+	// read by the same question as the pictures. A plane built without one
+	// asks the printer every time.
+	layouts *layoutCache
 	// listings is the last directory listing each printer answered. A plane
 	// built without one asks the printer every time.
 	listings *listingCache

@@ -461,6 +461,12 @@ type nodePayload struct {
 	PrinterModel     json.RawMessage `json:"printer_model"`
 	LayerHeight      json.RawMessage `json:"layer_height"`
 	FilamentType     json.RawMessage `json:"filament_type"`
+	// ObjectsInfo names each object the file labels, with its outline on the
+	// bed, and BedShape is the printable area the file was sliced for. The
+	// firmware sends both as text, because it sends every header it does not
+	// know as text.
+	ObjectsInfo json.RawMessage `json:"objects_info"`
+	BedShape    json.RawMessage `json:"bed_shape"`
 }
 
 // fileInfoFrame is a FILE_INFO event as it arrives.
@@ -491,6 +497,8 @@ func listingFrom(raw json.RawMessage) (connectorapi.Listing, bool) {
 	directory.PrinterModel = headerText(frame.Data.PrinterModel)
 	directory.LayerHeightMM = layerHeightOf(frame.Data.LayerHeight)
 	directory.Material = headerText(frame.Data.FilamentType)
+	directory.ObjectsInfo = longHeaderText(frame.Data.ObjectsInfo, maxObjectsInfoText)
+	directory.BedShape = longHeaderText(frame.Data.BedShape, maxBedShapeText)
 
 	entries := make([]connectorapi.File, 0, len(frame.Data.Children))
 	for _, child := range frame.Data.Children {
@@ -551,6 +559,25 @@ const (
 	maxHeaderText = 64
 	maxLayerMM    = 5
 )
+
+// The longest objects_info and bed_shape kept. The outlines of a full plate
+// are tens of kilobytes, and the host bounds the value again when it parses
+// it. These only stop one file from holding more than a frame's worth.
+const (
+	maxObjectsInfoText = 64 << 10
+	maxBedShapeText    = 1 << 10
+)
+
+// longHeaderText reads a header the slicer wrote as text, and empty for any
+// other type or for text longer than limit.
+func longHeaderText(raw json.RawMessage, limit int) string {
+	var text string
+	if len(raw) == 0 || json.Unmarshal(raw, &text) != nil || len(text) > limit {
+		return ""
+	}
+
+	return strings.TrimSpace(text)
+}
 
 // headerText reads a header the slicer wrote as text, and empty for any
 // other type or for text too long to be a name.

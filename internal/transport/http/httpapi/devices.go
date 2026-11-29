@@ -106,6 +106,15 @@ type DeviceFleet interface {
 		ctx context.Context, principal string, id string, path string, size int64, modified int64,
 	) (StorageThumbnail, error)
 
+	// FileObjects returns where the objects of one print file on the
+	// printer's own storage lie on the bed, as the printer read them out of
+	// the file. It takes what Thumbnail takes, because it asks the printer the
+	// same question, and it answers from what that question left held for the
+	// version size and modified name.
+	FileObjects(
+		ctx context.Context, principal string, id string, path string, size int64, modified int64,
+	) (DeviceFileObjects, error)
+
 	// Send puts a file one of this deployment's storage resources holds onto
 	// the printer's own storage. It takes the action a command takes for a
 	// stronger reason than the listing does: it writes to the machine.

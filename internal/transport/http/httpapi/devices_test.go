@@ -94,6 +94,12 @@ func (noPrinters) Thumbnail(
 	return StorageThumbnail{}, noSuchPrinter(id)
 }
 
+func (noPrinters) FileObjects(
+	_ context.Context, _ string, id string, _ string, _ int64, _ int64,
+) (DeviceFileObjects, error) {
+	return DeviceFileObjects{}, noSuchPrinter(id)
+}
+
 func (noPrinters) SetTags(_ context.Context, _ string, id string, _ []string) ([]string, error) {
 	return nil, noSuchPrinter(id)
 }
@@ -153,6 +159,7 @@ type fakeFleet struct {
 	listing  DeviceListing
 	listed   []string
 	picture  StorageThumbnail
+	objects  DeviceFileObjects
 	sent     []DeviceUpload
 	created  []string
 	removed  []string
@@ -255,6 +262,16 @@ func (f *fakeFleet) Thumbnail(
 	}
 
 	return f.picture, nil
+}
+
+func (f *fakeFleet) FileObjects(
+	_ context.Context, _ string, id string, _ string, _ int64, _ int64,
+) (DeviceFileObjects, error) {
+	if id != f.printer.ID {
+		return DeviceFileObjects{}, noSuchPrinter(id)
+	}
+
+	return f.objects, nil
 }
 
 func (f *fakeFleet) Send(

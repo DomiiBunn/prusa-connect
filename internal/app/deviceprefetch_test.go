@@ -117,6 +117,16 @@ func (s *walkSession) askedAbout() map[string]int {
 func arriveWalking(t *testing.T, session *walkSession, state string) (*devices, string, string) {
 	t.Helper()
 
+	return arriveWalkingAs(t, session, session, state)
+}
+
+// arriveWalkingAs is arriveWalking for a session that wraps a walkSession:
+// arrived is what the plane is handed, and session is the walk it wraps.
+func arriveWalkingAs(
+	t *testing.T, arrived connectorapi.Session, session *walkSession, state string,
+) (*devices, string, string) {
+	t.Helper()
+
 	plane := newPlane(t)
 	plane.previews = newPreviewCache(1 << 20)
 	plane.prefetchThumbnails = true
@@ -131,7 +141,7 @@ func arriveWalking(t *testing.T, session *walkSession, state string) (*devices, 
 
 	_, err := host.Admit(t.Context(), session.identity)
 	require.NoError(t, err)
-	require.NoError(t, host.Arrived(t.Context(), session))
+	require.NoError(t, host.Arrived(t.Context(), arrived))
 	t.Cleanup(func() { close(session.patches) })
 
 	session.patches <- connectorapi.StatePatch{Path: printerStatePath, Value: json.RawMessage(`"` + state + `"`)}

@@ -58,6 +58,7 @@ export const operationTable = {
   "get-developer-view": { id: "get-developer-view", method: "GET", path: "/dev", response: "text", anonymous: false },
   "get-device": { id: "get-device", method: "GET", path: "/api/v1/devices/{device_id}", response: "json", anonymous: false },
   "get-device-capabilities": { id: "get-device-capabilities", method: "GET", path: "/api/v1/devices/{device_id}/capabilities", response: "json", anonymous: false },
+  "get-device-file-objects": { id: "get-device-file-objects", method: "GET", path: "/api/v1/devices/{device_id}/files/objects", response: "json", anonymous: false },
   "get-device-file-thumbnail": { id: "get-device-file-thumbnail", method: "GET", path: "/api/v1/devices/{device_id}/files/thumbnail", response: "raw", anonymous: false },
   "get-device-issue-vocabulary": { id: "get-device-issue-vocabulary", method: "GET", path: "/api/v1/vocabularies/device-issues", response: "json", anonymous: true },
   "get-device-jobs": { id: "get-device-jobs", method: "GET", path: "/api/v1/devices/{device_id}/jobs", response: "json", anonymous: false },
@@ -842,6 +843,19 @@ export interface Operations {
     },
     signal?: AbortSignal,
   ): Promise<operations["get-device-capabilities"]["responses"][200]["content"]["application/json"]>;
+
+  /**
+   * GET /api/v1/devices/{device_id}/files/objects
+   *
+   * Where the objects of one file on a printer lie on the bed
+   */
+  getDeviceFileObjects(
+    request: {
+      path: operations["get-device-file-objects"]["parameters"]["path"];
+      query: operations["get-device-file-objects"]["parameters"]["query"];
+    },
+    signal?: AbortSignal,
+  ): Promise<operations["get-device-file-objects"]["responses"][200]["content"]["application/json"]>;
 
   /**
    * GET /api/v1/devices/{device_id}/files/thumbnail
@@ -2525,6 +2539,7 @@ export function bindOperations(transport: Transport): Operations {
     getDeveloperView: (request = {}, signal) => transport.call(operationTable["get-developer-view"], request, signal),
     getDevice: (request, signal) => transport.call(operationTable["get-device"], request, signal),
     getDeviceCapabilities: (request, signal) => transport.call(operationTable["get-device-capabilities"], request, signal),
+    getDeviceFileObjects: (request, signal) => transport.call(operationTable["get-device-file-objects"], request, signal),
     getDeviceFileThumbnail: (request, signal) => transport.call(operationTable["get-device-file-thumbnail"], request, signal),
     getDeviceIssueVocabulary: (request = {}, signal) => transport.call(operationTable["get-device-issue-vocabulary"], request, signal),
     getDeviceJobs: (request, signal) => transport.call(operationTable["get-device-jobs"], request, signal),

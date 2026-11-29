@@ -374,6 +374,20 @@ func operationExamples() map[string]operationExample {
 			},
 		}},
 
+		// Two copies of one bracket on an MK4S bed, as the printer read them
+		// out of the file it is printing.
+		"get-device-file-objects": {Query: "path=usb/models/bracket.bgcode", Response: DeviceFileObjects{
+			Objects: []PrintObject{
+				{ID: 0, Name: "bracket.stl (Instance 1)", Outline: []PrintPoint{
+					{X: 60, Y: 80}, {X: 110, Y: 80}, {X: 110, Y: 130}, {X: 60, Y: 130},
+				}},
+				{ID: 1, Name: "bracket.stl (Instance 2)", Outline: []PrintPoint{
+					{X: 140, Y: 80}, {X: 190, Y: 80}, {X: 190, Y: 130}, {X: 140, Y: 130},
+				}},
+			},
+			Bed: &PrintBounds{MinXMM: 0, MinYMM: -4, MaxXMM: 250, MaxYMM: 210},
+		}},
+
 		"send-device-file": {
 			Request: DeviceUpload{
 				Storage: "local", Source: "models/bracket.bgcode", Path: "usb/bracket.bgcode",

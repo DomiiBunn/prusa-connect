@@ -3025,6 +3025,30 @@
         ],
         "type": "object"
       },
+      "DeviceFileObjects": {
+        "additionalProperties": false,
+        "properties": {
+          "bed": {
+            "$ref": "#/components/schemas/PrintBounds",
+            "description": "The printable area the file was sliced for, from its bed_shape, in the same coordinates as the outlines. Absent when the file does not say."
+          },
+          "objects": {
+            "description": "The objects the slicer labelled, in the order of its objects_info, with the outline of each on the bed. The id is the one the printer lists among the job's objects and the one core.command.cancel_object takes. Empty when the file labels none, or names more than this server reads.",
+            "items": {
+              "$ref": "#/components/schemas/PrintObject"
+            },
+            "maxItems": 4096,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "objects"
+        ],
+        "type": "object"
+      },
       "DeviceFilter": {
         "additionalProperties": false,
         "properties": {
@@ -19809,6 +19833,214 @@
           "devices"
         ],
         "x-long-running": true
+      }
+    },
+    "/api/v1/devices/{device_id}/files/objects": {
+      "get": {
+        "description": "Answers the objects a .gcode or .bgcode file on the printer's own storage labels, with the outline of each on the bed and the printable area the file was sliced for. The printer reads them out of the file's objects_info and bed_shape headers when it is asked about the file, which is the same question the thumbnail route asks, so either route fills what the other serves. The printer is asked unless this server already holds the answer for the version of the file. What is held is kept in memory only, so a restart asks again. A file that labels no objects, and a folder, answer an empty list. It takes operate on the printer, because answering it can put a frame on the wire.",
+        "operationId": "get-device-file-objects",
+        "parameters": [
+          {
+            "description": "The device's identity, as the listing reports it.",
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "description": "The device's identity, as the listing reports it.",
+              "examples": [
+                "9f2a4c18-6d3b-4e07-b5a1-8c0f2d7e4b93"
+              ],
+              "maxLength": 63,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The storage-prefixed print file, such as usb/part.bgcode. The short name a print reports, such as usb/PART~1.BGC, is read as the file a held listing names by it.",
+            "explode": false,
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "description": "The storage-prefixed print file, such as usb/part.bgcode. The short name a print reports, such as usb/PART~1.BGC, is read as the file a held listing names by it.",
+              "examples": [
+                "usb/bracket.bgcode"
+              ],
+              "maxLength": 1024,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The file's size as the listing reported it. With modified, it names the version of the file, and objects this server holds for that version are served without asking the printer. Absent or zero takes the version from a held listing.",
+            "explode": false,
+            "in": "query",
+            "name": "size",
+            "schema": {
+              "description": "The file's size as the listing reported it. With modified, it names the version of the file, and objects this server holds for that version are served without asking the printer. Absent or zero takes the version from a held listing.",
+              "examples": [
+                4096
+              ],
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The file's modification time as the listing reported it, in seconds since the Unix epoch. Zero is a printer that reported none.",
+            "explode": false,
+            "in": "query",
+            "name": "modified",
+            "schema": {
+              "description": "The file's modification time as the listing reported it, in seconds since the Unix epoch. Zero is a printer that reported none.",
+              "examples": [
+                1750000000
+              ],
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "bed": {
+                    "max_x_mm": 250,
+                    "max_y_mm": 210,
+                    "min_x_mm": 0,
+                    "min_y_mm": -4
+                  },
+                  "objects": [
+                    {
+                      "id": 0,
+                      "name": "bracket.stl (Instance 1)",
+                      "outline": [
+                        {
+                          "x": 60,
+                          "y": 80
+                        },
+                        {
+                          "x": 110,
+                          "y": 80
+                        },
+                        {
+                          "x": 110,
+                          "y": 130
+                        },
+                        {
+                          "x": 60,
+                          "y": 130
+                        }
+                      ]
+                    },
+                    {
+                      "id": 1,
+                      "name": "bracket.stl (Instance 2)",
+                      "outline": [
+                        {
+                          "x": 140,
+                          "y": 80
+                        },
+                        {
+                          "x": 190,
+                          "y": 80
+                        },
+                        {
+                          "x": 190,
+                          "y": 130
+                        },
+                        {
+                          "x": 140,
+                          "y": 130
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceFileObjects"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemError"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Where the objects of one file on a printer lie on the bed",
+        "tags": [
+          "devices"
+        ],
+        "x-sample-query": "path=usb/models/bracket.bgcode"
       }
     },
     "/api/v1/devices/{device_id}/files/thumbnail": {

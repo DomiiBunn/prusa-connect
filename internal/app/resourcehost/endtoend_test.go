@@ -164,6 +164,12 @@ func (noPrinters) Thumbnail(
 	return httpapi.StorageThumbnail{}, errNoPrinter
 }
 
+func (noPrinters) FileObjects(
+	context.Context, string, string, string, int64, int64,
+) (httpapi.DeviceFileObjects, error) {
+	return httpapi.DeviceFileObjects{}, errNoPrinter
+}
+
 func (noPrinters) SetTags(context.Context, string, string, []string) ([]string, error) {
 	return nil, errNoPrinter
 }

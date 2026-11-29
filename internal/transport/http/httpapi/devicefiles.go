@@ -18,6 +18,7 @@ const (
 	deviceStoragesPath     = "/api/v1/devices/{device_id}/storages"
 	deviceFilesPath        = "/api/v1/devices/{device_id}/files"
 	deviceThumbnailPath    = deviceFilesPath + "/thumbnail"
+	deviceObjectsPath      = deviceFilesPath + "/objects"
 	deviceFoldersPath      = "/api/v1/devices/{device_id}/folders"
 	deviceTransfersPath    = "/api/v1/devices/{device_id}/transfers"
 	deviceTransferStopPath = deviceTransfersPath + "/{transfer_id}/stop"
@@ -189,6 +190,7 @@ func registerDeviceFiles(api huma.API, fleet DeviceFleet) {
 	registerListStorages(api, fleet)
 	registerListFiles(api, fleet)
 	registerDeviceThumbnail(api, fleet)
+	registerDeviceObjects(api, fleet)
 	registerSendFile(api, fleet)
 	registerPrintFile(api, fleet)
 	registerListTransfers(api, fleet)
@@ -454,6 +456,56 @@ func registerDeviceThumbnail(api huma.API, fleet DeviceFleet) {
 
 			writeThumbnail(hctx, picture, stamp, tag)
 		}}, nil
+	})
+}
+
+// DeviceFileObjects is where the objects of one print file on a printer lie
+// on the bed, as the printer read them out of the file.
+type DeviceFileObjects struct {
+	Objects []PrintObject `json:"objects"       doc:"The objects the slicer labelled, in the order of its objects_info, with the outline of each on the bed. The id is the one the printer lists among the job's objects and the one core.command.cancel_object takes. Empty when the file labels none, or names more than this server reads." maxItems:"4096"`
+	Bed     *PrintBounds  `json:"bed,omitempty" doc:"The printable area the file was sliced for, from its bed_shape, in the same coordinates as the outlines. Absent when the file does not say."`
+}
+
+// deviceObjectsInput is one printer file and the version of it the caller
+// listed.
+type deviceObjectsInput struct {
+	DeviceRef
+
+	Path     string `query:"path"     required:"true" doc:"The storage-prefixed print file, such as usb/part.bgcode. The short name a print reports, such as usb/PART~1.BGC, is read as the file a held listing names by it."                                                                        maxLength:"1024" example:"usb/bracket.bgcode"`
+	Size     int64  `query:"size"                     doc:"The file's size as the listing reported it. With modified, it names the version of the file, and objects this server holds for that version are served without asking the printer. Absent or zero takes the version from a held listing."                  example:"4096"               minimum:"0"`
+	Modified int64  `query:"modified"                 doc:"The file's modification time as the listing reported it, in seconds since the Unix epoch. Zero is a printer that reported none."                                                                                                                           example:"1750000000"         minimum:"0"`
+}
+
+// deviceObjectsOutput is the objects of one file.
+type deviceObjectsOutput struct {
+	Body DeviceFileObjects
+}
+
+// registerDeviceObjects serves where the objects of a file on a printer lie
+// on the bed, which a page draws to let a person pick the object to cancel.
+func registerDeviceObjects(api huma.API, fleet DeviceFleet) {
+	register(api, huma.Operation{
+		OperationID: "get-device-file-objects",
+		Method:      http.MethodGet,
+		Path:        deviceObjectsPath,
+		Summary:     "Where the objects of one file on a printer lie on the bed",
+		Description: "Answers the objects a .gcode or .bgcode file on the printer's own storage labels, " +
+			"with the outline of each on the bed and the printable area the file was sliced for. The " +
+			"printer reads them out of the file's objects_info and bed_shape headers when it is asked " +
+			"about the file, which is the same question the thumbnail route asks, so either route " +
+			"fills what the other serves. The printer is asked unless this server already holds the " +
+			"answer for the version of the file. What is held is kept in memory only, so a restart asks " +
+			"again. A file that labels no objects, and a folder, answer an empty list. It takes operate " +
+			"on the printer, because answering it can put a frame on the wire.",
+		Tags:   []string{"devices"},
+		Errors: fileErrors,
+	}, func(ctx context.Context, in *deviceObjectsInput) (*deviceObjectsOutput, error) {
+		objects, err := fleet.FileObjects(ctx, principalFrom(ctx), in.DeviceID, in.Path, in.Size, in.Modified)
+		if err != nil {
+			return nil, err
+		}
+
+		return &deviceObjectsOutput{Body: objects}, nil
 	})
 }
 

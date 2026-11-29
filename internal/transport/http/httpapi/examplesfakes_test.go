@@ -224,6 +224,7 @@ func exampleFleetOf(t *testing.T) exampleFleet {
 			total:     sampled[DevicePage](t, "list-devices", "").Total,
 			storages:  sampled[DeviceStorages](t, "list-device-storages", "").Items,
 			listing:   sampled[DeviceListing](t, "list-device-files", ""),
+			objects:   sampled[DeviceFileObjects](t, "get-device-file-objects", ""),
 			transfers: sampled[[]DeviceTransfer](t, "list-device-transfers", "items"),
 			running:   sampled[[]RunningTransfer](t, "list-running-transfers", "items"),
 			jobs:      exampleDeviceJobs(),

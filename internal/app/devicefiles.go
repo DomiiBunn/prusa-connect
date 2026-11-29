@@ -569,13 +569,17 @@ func (d *devices) readThumbnail(
 		return file, nil, nil
 	}
 
+	layout := printfile.LayoutOf(file.ObjectsInfo, file.BedShape)
+
 	d.previews.put(key, printfile.Preview{Thumbnail: picture})
 	d.thumbnails.put(key, printfile.Preview{Thumbnail: picture})
+	d.layouts.put(key, layout)
 
 	drift := max(listed.modified-file.Modified, file.Modified-listed.modified)
 	if listed.size > 0 && listed != key && listed.size == file.Size && drift <= 1 {
 		d.previews.put(listed, printfile.Preview{Thumbnail: picture})
 		d.thumbnails.put(listed, printfile.Preview{Thumbnail: picture})
+		d.layouts.put(listed, layout)
 	}
 
 	return file, picture, nil

@@ -103,6 +103,15 @@ type File struct {
 	PrinterModel  string  `json:"printer_model,omitempty"`
 	LayerHeightMM float64 `json:"layer_height_mm,omitempty"`
 	Material      string  `json:"material,omitempty"`
+	// ObjectsInfo is the slicer's objects_info header of a print file, as the
+	// device read it out of the file: a JSON document naming each object the
+	// file labels, with its outline on the bed. BedShape is the slicer's
+	// bed_shape header, the corners of the printable area such as
+	// "0x0,250x0,250x210,0x210". Like Preview they are filled only on
+	// Listing.Directory, and the text is untrusted: the host parses and bounds
+	// it. Empty is a device or a file that names none.
+	ObjectsInfo string `json:"objects_info,omitempty"`
+	BedShape    string `json:"bed_shape,omitempty"`
 }
 
 // Listing is one directory as the device reported it. Entries is empty for an

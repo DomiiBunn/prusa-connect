@@ -219,9 +219,19 @@ func finite(value float64) bool { return !math.IsNaN(value) && !math.IsInf(value
 func bedOf(shape, height string) Bed {
 	out := Bed{HeightMM: number(height)}
 
+	if area := bedAreaOf(shape); area != nil {
+		out.WidthMM, out.DepthMM = area.MaxXMM-area.MinXMM, area.MaxYMM-area.MinYMM
+	}
+
+	return out
+}
+
+// bedAreaOf is the rectangle the corners of a bed shape span, in the bed's
+// own coordinates, and nil when no corner reads.
+func bedAreaOf(shape string) *Bounds {
 	var (
-		minX, minY, maxX, maxY float64
-		found                  bool
+		out   Bounds
+		found bool
 	)
 
 	for _, corner := range items(shape, numberSeparator) {
@@ -236,21 +246,21 @@ func bedOf(shape, height string) Bed {
 		}
 
 		if !found {
-			minX, maxX, minY, maxY = *x, *x, *y, *y
+			out = Bounds{MinXMM: *x, MaxXMM: *x, MinYMM: *y, MaxYMM: *y}
 			found = true
 
 			continue
 		}
 
-		minX, maxX = min(minX, *x), max(maxX, *x)
-		minY, maxY = min(minY, *y), max(maxY, *y)
+		out.MinXMM, out.MaxXMM = min(out.MinXMM, *x), max(out.MaxXMM, *x)
+		out.MinYMM, out.MaxYMM = min(out.MinYMM, *y), max(out.MaxYMM, *y)
 	}
 
-	if found {
-		out.WidthMM, out.DepthMM = maxX-minX, maxY-minY
+	if !found {
+		return nil
 	}
 
-	return out
+	return &out
 }
 
 // signed reads a decimal that may be negative, and answers nil for anything

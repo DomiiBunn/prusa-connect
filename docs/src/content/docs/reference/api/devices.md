@@ -532,6 +532,97 @@ The server answers `200`:
 }
 ```
 
+### `get-device-file-objects` {#get-device-file-objects}
+
+`GET /api/v1/devices/{device_id}/files/objects`. Where the objects of one file on a printer lie on the bed.
+
+Answers the objects a .gcode or .bgcode file on the printer's own storage labels, with the outline of each on the bed and the printable area the file was sliced for. The printer reads them out of the file's objects_info and bed_shape headers when it is asked about the file, which is the same question the thumbnail route asks, so either route fills what the other serves. The printer is asked unless this server already holds the answer for the version of the file. What is held is kept in memory only, so a restart asks again. A file that labels no objects, and a folder, answer an empty list. It takes operate on the printer, because answering it can put a frame on the wire.
+
+| parameter | in | type | required | description |
+|---|---|---|---|---|
+| `device_id` | path | `string` | yes | The device's identity, as the listing reports it. |
+| `path` | query | `string` | yes | The storage-prefixed print file, such as usb/part.bgcode. The short name a print reports, such as usb/PART~1.BGC, is read as the file a held listing names by it. |
+| `size` | query | `integer` | no | The file's size as the listing reported it. With modified, it names the version of the file, and objects this server holds for that version are served without asking the printer. Absent or zero takes the version from a held listing. |
+| `modified` | query | `integer` | no | The file's modification time as the listing reported it, in seconds since the Unix epoch. Zero is a printer that reported none. |
+
+- credential: bearer token. The client method is `getDeviceFileObjects`
+- request body: none
+- response `200`: OK, `application/json` (`DeviceFileObjects`)
+- errors: `400`, `401`, `403`, `404`, `409`, `422`, `500`, each a [problem document](../../error-codes.md)
+
+#### Sample {#sample-get-device-file-objects}
+
+```sh
+curl "http://127.0.0.1:8080/api/v1/devices/9f2a4c18-6d3b-4e07-b5a1-8c0f2d7e4b93/files/objects?path=usb/models/bracket.bgcode" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+```ts
+await client.getDeviceFileObjects({
+  path: { device_id: "9f2a4c18-6d3b-4e07-b5a1-8c0f2d7e4b93" },
+  query: { path: "usb/models/bracket.bgcode" },
+});
+```
+
+The server answers `200`:
+
+```json
+{
+  "bed": {
+    "max_x_mm": 250,
+    "max_y_mm": 210,
+    "min_x_mm": 0,
+    "min_y_mm": -4
+  },
+  "objects": [
+    {
+      "id": 0,
+      "name": "bracket.stl (Instance 1)",
+      "outline": [
+        {
+          "x": 60,
+          "y": 80
+        },
+        {
+          "x": 110,
+          "y": 80
+        },
+        {
+          "x": 110,
+          "y": 130
+        },
+        {
+          "x": 60,
+          "y": 130
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "name": "bracket.stl (Instance 2)",
+      "outline": [
+        {
+          "x": 140,
+          "y": 80
+        },
+        {
+          "x": 190,
+          "y": 80
+        },
+        {
+          "x": 190,
+          "y": 130
+        },
+        {
+          "x": 140,
+          "y": 130
+        }
+      ]
+    }
+  ]
+}
+```
+
 ### `get-device-file-thumbnail` {#get-device-file-thumbnail}
 
 `GET /api/v1/devices/{device_id}/files/thumbnail`. The picture inside one file on a printer.

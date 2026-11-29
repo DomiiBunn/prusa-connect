@@ -380,6 +380,66 @@ func TestAFileInfoForOneFileCarriesWhatTheSlicerWrote(t *testing.T) {
 	}
 }
 
+// The firmware sends every header it does not know as text, objects_info and
+// bed_shape among them. The driver hands both on as the file wrote them, and
+// the host parses them. A value of another type, or one longer than a frame
+// should carry, is no value.
+func TestAFileInfoForOneFileCarriesWhereItsObjectsLie(t *testing.T) {
+	t.Parallel()
+
+	objects := `{"objects":[{"name":"Cube","polygon":[[10,10],[20,10],[20,20]]}]}`
+	quoted, err := json.Marshal(objects)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name        string
+		headers     string
+		wantObjects string
+		wantBed     string
+	}{
+		{
+			name:        "as the firmware sends them",
+			headers:     `"objects_info":` + string(quoted) + `,"bed_shape":"0x-9,360x-9,360x351,0x351"`,
+			wantObjects: objects,
+			wantBed:     "0x-9,360x-9,360x351,0x351",
+		},
+		{
+			name:    "a file that labels nothing",
+			headers: `"printer_model":"XL5IS"`,
+		},
+		{
+			name:    "types nobody writes",
+			headers: `"objects_info":{"objects":[]},"bed_shape":[0,0]`,
+		},
+		{
+			name:    "objects past the bound",
+			headers: `"objects_info":"` + strings.Repeat("x", maxObjectsInfoText+1) + `"`,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			payload := json.RawMessage(`{"event":"FILE_INFO","data":{"path":"/usb/part.bgcode",` +
+				`"type":"PRINT_FILE","size":10,` + tc.headers + `}}`)
+
+			listing, ok := listingFrom(payload)
+			if !ok {
+				t.Fatal("a FILE_INFO for one file was not read as a listing")
+			}
+
+			got := listing.Directory
+			if got.ObjectsInfo != tc.wantObjects || got.BedShape != tc.wantBed {
+				t.Errorf("read objects %q, bed %q; want %q, %q",
+					got.ObjectsInfo, got.BedShape, tc.wantObjects, tc.wantBed)
+			}
+		})
+	}
+}
+
 // A payload that is not a FILE_INFO node is not a listing. Reading one as an
 // empty directory would report a folder with nothing in it for every answer the
 // firmware gives that this driver has no reading of.
