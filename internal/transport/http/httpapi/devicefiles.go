@@ -494,8 +494,10 @@ func registerDeviceObjects(api huma.API, fleet DeviceFleet) {
 			"printer reads them out of the file's objects_info and bed_shape headers when it is asked " +
 			"about the file, which is the same question the thumbnail route asks, so either route " +
 			"fills what the other serves. The printer is asked unless this server already holds the " +
-			"answer for the version of the file. What is held is kept in memory only, so a restart asks " +
-			"again. A file that labels no objects, and a folder, answer an empty list. It takes operate " +
+			"answer for the version of the file. Unless core.device_thumbnail_disk is off, what is held is " +
+			"kept on disk beside the pictures, so a restart does not ask again. A print the server sees " +
+			"running has its file asked about at once, so a page that opens on it finds the answer held. " +
+			"A file that labels no objects, and a folder, answer an empty list. It takes operate " +
 			"on the printer, because answering it can put a frame on the wire.",
 		Tags:   []string{"devices"},
 		Errors: fileErrors,

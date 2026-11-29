@@ -522,22 +522,8 @@ func (d *devices) Thumbnail(
 	return deviceThumbnail(*picture, file.Size, file.Modified), nil
 }
 
-// readThumbnail asks the printer about one file and keeps the picture it
-// carries under the version the printer reported. A file that carries none is
-// kept as an empty preview, so that version is not asked about again. A folder
-// is kept as nothing, because it has no version.
-//
-// A printer answers one command at a time, and a picture takes it seconds. A
-// page of them asked for at once would keep a person's own command behind all
-// of them, past its budget. So the questions go one at a time and a command
-// waits behind one picture at most. The walk and the route both come here.
-//
-// listed is the version the held listing gave the file, or nothing. A printer
-// can name a file's time a second off what its listing said, because FAT keeps
-// time in two-second steps. So the picture is kept under the listed version
-// too when the answer names the same length within that step. Without it, the
-// walk and Files would ask about such a file on every visit.
-func (d *devices) readThumbnail(
+// askAboutFile is readThumbnail's question, asked once.
+func (d *devices) askAboutFile(
 	ctx context.Context, entry *device, path string, listed previewKey,
 ) (connectorapi.File, *printfile.Thumbnail, error) {
 	select {
@@ -569,17 +555,15 @@ func (d *devices) readThumbnail(
 		return file, nil, nil
 	}
 
-	layout := printfile.LayoutOf(file.ObjectsInfo, file.BedShape)
-
 	d.previews.put(key, printfile.Preview{Thumbnail: picture})
 	d.thumbnails.put(key, printfile.Preview{Thumbnail: picture})
-	d.layouts.put(key, layout)
+	d.keepLayout(key, file)
 
 	drift := max(listed.modified-file.Modified, file.Modified-listed.modified)
 	if listed.size > 0 && listed != key && listed.size == file.Size && drift <= 1 {
 		d.previews.put(listed, printfile.Preview{Thumbnail: picture})
 		d.thumbnails.put(listed, printfile.Preview{Thumbnail: picture})
-		d.layouts.put(listed, layout)
+		d.keepLayout(listed, file)
 	}
 
 	return file, picture, nil

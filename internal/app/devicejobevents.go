@@ -124,6 +124,9 @@ type jobAnnouncement struct {
 	// that first saw this print found a reading only half applied. The next
 	// flush publishes it from whatever the tree says by then.
 	startPending bool
+	// warmed says the layout of the print's file has been asked for. See
+	// warmLayout.
+	warmed bool
 }
 
 // jobFrames is what one row still owes the bus.
@@ -139,6 +142,11 @@ type jobFrames struct {
 	// in the store keeps that end for ever, and a late report about the print,
 	// such as a print preview under its number, carries none.
 	settledBefore bool
+	// warm says this process sees the print running with its file named for
+	// the first time, so the file's layout is read now rather than when a
+	// page asks for it. warmedBefore says an earlier flush did.
+	warm         bool
+	warmedBefore bool
 }
 
 // halfApplied reports whether this row comes from a reading the machine has
@@ -176,6 +184,7 @@ func (d *devices) jobEventsOwed(
 		frames := jobFrames{row: row, facts: facts[row.DeviceID]}
 
 		held, known := d.announcedJobs[row.DeviceID]
+		warmed := known && held.jobID == row.JobID && held.warmed
 		if !known || held.jobID != row.JobID {
 			held = d.readAnnouncement(ctx, row)
 		}
@@ -191,6 +200,12 @@ func (d *devices) jobEventsOwed(
 		// already waiting is published from whatever this flush holds, because
 		// a machine that says no more must not leave the frame owed for ever.
 		frames.holdStart = fresh && halfApplied(row)
+
+		// A print found running, whether it started now or before this
+		// process came back, has its file's layout read once. A row that does
+		// not name its file yet is read on the flush that does.
+		frames.warm = !warmed && row.Ended.IsZero() && !halfApplied(row) && row.Path != ""
+		frames.warmedBefore = warmed
 
 		// The start the row holds, which is the first write's and not this
 		// reading's. A print this process found already open keeps the moment
@@ -254,6 +269,10 @@ func (d *devices) publishJobEvents(ctx context.Context, owed []jobFrames) {
 				}))
 		}
 
+		if frames.warm {
+			d.warmLayout(frames.row.DeviceID, frames.row.Path)
+		}
+
 		if frames.settled {
 			d.publishJob(ctx, frames.row.DeviceID, event.TypeDeviceJobSettled, frames.row.JobID,
 				frameOf(settledJobOf(frames.row, frames.facts)))
@@ -264,6 +283,7 @@ func (d *devices) publishJobEvents(ctx context.Context, owed []jobFrames) {
 			started:      frames.row.Started,
 			settled:      frames.settled || frames.settledBefore || !frames.row.Ended.IsZero(),
 			startPending: frames.holdStart,
+			warmed:       frames.warm || frames.warmedBefore,
 		}
 	}
 

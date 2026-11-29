@@ -311,7 +311,7 @@ func serveOver(
 	analysisBytes := core.PreviewCacheBytes / analysisCacheShare
 	previews := newPreviewCache(core.PreviewCacheBytes - analysisBytes)
 	fleet.previews = previews
-	fleet.layouts = newLayoutCache()
+	fleet.layouts, fleet.layoutDisk = newLayoutCache(), layoutDiskOf(ctx, core, logger)
 	fleet.listings = newListingCache(core.DeviceListingCacheBytes)
 	fleet.models = models
 

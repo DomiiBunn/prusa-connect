@@ -305,10 +305,12 @@ type Core struct {
 	// DeviceThumbnailDiskBytes is how many bytes of the pictures printers read
 	// out of their own files are kept on disk, beside the overlay, so a
 	// restart does not ask again. Over it the pictures written longest ago are
-	// removed.
+	// removed. Where the objects of those files lie on the bed is kept beside
+	// them, in a sixteenth of this.
 	DeviceThumbnailDiskBytes int `yaml:"device_thumbnail_disk_bytes"`
-	// DeviceThumbnailDisk is whether those pictures are kept on disk at all.
-	// Off writes nothing there.
+	// DeviceThumbnailDisk is whether those pictures, and where the objects of
+	// those files lie on the bed, are kept on disk at all. Off writes nothing
+	// there.
 	DeviceThumbnailDisk *bool `yaml:"device_thumbnail_disk"`
 	// DeviceThumbnailPrefetch is whether the server asks a printer for the
 	// pictures of a listed folder's print files before anybody opens them,

@@ -11,11 +11,20 @@ package app
 
 import (
 	"context"
+	"encoding/json"
+	"log/slog"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 
+	"github.com/prusa3d/prusa-connect/internal/app/config"
 	"github.com/prusa3d/prusa-connect/internal/authz"
+	"github.com/prusa3d/prusa-connect/internal/kernel/lane"
 	"github.com/prusa3d/prusa-connect/internal/printfile"
 	"github.com/prusa3d/prusa-connect/internal/transport/http/httpapi"
+	"github.com/prusa3d/prusa-connect/sdk/connectorapi"
 )
 
 // fileObjectEntries is how many files' layouts are held at once. A layout is
@@ -25,9 +34,8 @@ const fileObjectEntries = 256
 
 // layoutCache holds the layout of each version of a printer file that was
 // asked about. It is keyed like the pictures, so a file replaced under the
-// same name is a different key. It is kept in memory only: the pictures are
-// kept on disk because a printer is asked for every file of a folder, and a
-// layout is asked for one file at a time.
+// same name is a different key. The disk copy beside it, layoutDisk, is what
+// outlives a restart.
 type layoutCache struct {
 	mu      sync.Mutex
 	entries map[previewKey]printfile.Layout
@@ -95,7 +103,7 @@ func (d *devices) FileObjects(
 	}
 
 	if size > 0 {
-		if held, ok := d.layouts.get(previewKey{device: id, path: path, size: size, modified: modified}); ok {
+		if held, ok := d.heldLayout(previewKey{device: id, path: path, size: size, modified: modified}); ok {
 			return fileObjectsOf(held), nil
 		}
 	}
@@ -128,4 +136,108 @@ func fileObjectsOf(layout printfile.Layout) httpapi.DeviceFileObjects {
 	}
 
 	return out
+}
+
+// layoutDiskDir is where the layouts are kept, beside the pictures.
+const layoutDiskDir = "printer-objects"
+
+// layoutDiskShare is the part of core.device_thumbnail_disk_bytes the
+// layouts take. A layout is a few kilobytes of text and a picture tens of
+// them, and a layout is kept only for a file somebody printed or asked about.
+const layoutDiskShare = 16
+
+// layoutDiskOf opens the disk copy of the layouts when
+// core.device_thumbnail_disk keeps the pictures there. Off, or a directory
+// that cannot be made, keeps them in memory only.
+func layoutDiskOf(ctx context.Context, core config.Core, logger *slog.Logger) *thumbnailDisk {
+	if !*core.DeviceThumbnailDisk {
+		return nil
+	}
+
+	disk, err := openThumbnailDisk(
+		filepath.Join(filepath.Dir(core.Overlay), layoutDiskDir),
+		int64(core.DeviceThumbnailDiskBytes/layoutDiskShare))
+	if err != nil {
+		logger.WarnContext(ctx, "where the objects of printer files lie is kept in memory only", "error", err.Error())
+
+		return nil
+	}
+
+	return disk
+}
+
+// layoutHeaders is what the disk keeps of one version of a file: the two
+// headers as the printer sent them. They are parsed again when they are read
+// back, with the bounds a fresh answer passes, because they are the file's.
+type layoutHeaders struct {
+	ObjectsInfo string `json:"objects_info,omitempty"`
+	BedShape    string `json:"bed_shape,omitempty"`
+}
+
+// keepLayout holds where the objects of one version of a file lie, in memory
+// and on disk.
+func (d *devices) keepLayout(key previewKey, file connectorapi.File) {
+	d.layouts.put(key, printfile.LayoutOf(file.ObjectsInfo, file.BedShape))
+
+	raw, err := json.Marshal(layoutHeaders{ObjectsInfo: file.ObjectsInfo, BedShape: file.BedShape})
+	if err == nil {
+		d.layoutDisk.putRaw(key, raw)
+	}
+}
+
+// heldLayout returns what is kept for one version of a file, from memory or
+// else from disk. A layout read from disk is held in memory too.
+func (d *devices) heldLayout(key previewKey) (printfile.Layout, bool) {
+	if held, ok := d.layouts.get(key); ok {
+		return held, true
+	}
+
+	raw, ok := d.layoutDisk.getRaw(key)
+	if !ok {
+		return printfile.Layout{}, false
+	}
+
+	var headers layoutHeaders
+	if json.Unmarshal(raw, &headers) != nil {
+		return printfile.Layout{}, false
+	}
+
+	layout := printfile.LayoutOf(headers.ObjectsInfo, headers.BedShape)
+	d.layouts.put(key, layout)
+
+	return layout, true
+}
+
+// warmLayout asks a printer, in the background, about the file of a print it
+// is running, so a page that opens on the print finds where the objects lie
+// already held. It is called once per print this process sees, for a print
+// that starts and for one that was running when this process came back. A
+// version already held, a file that is no print file, and a plane that is
+// closing ask nothing.
+func (d *devices) warmLayout(id string, file string) {
+	if d.layouts == nil || d.life.Err() != nil ||
+		!slices.Contains(printFileExtensions, strings.ToLower(path.Ext(file))) {
+		return
+	}
+
+	d.mu.Lock()
+	entry := d.entries[id]
+	d.mu.Unlock()
+
+	if entry == nil {
+		return
+	}
+
+	listed := d.listedVersion(id, file)
+	if listed.size > 0 {
+		if _, held := d.heldLayout(listed); held {
+			return
+		}
+	}
+
+	d.walks.Go(func() {
+		// A printer that will not describe the file is asked again by the
+		// page that wants it, which is told why.
+		_, _, _ = d.readThumbnail(lane.WithBackground(d.life, lane.NewBackground()), entry, file, listed)
+	})
 }

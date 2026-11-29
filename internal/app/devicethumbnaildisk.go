@@ -135,12 +135,8 @@ func (d *thumbnailDisk) name(key previewKey) string {
 // get returns what was kept for this version of this file. An empty preview
 // is a version that carries no picture.
 func (d *thumbnailDisk) get(key previewKey) (printfile.Preview, bool) {
-	if d == nil {
-		return printfile.Preview{}, false
-	}
-
-	raw, err := os.ReadFile(filepath.Join(d.dir, d.name(key)))
-	if err != nil {
+	raw, ok := d.getRaw(key)
+	if !ok {
 		return printfile.Preview{}, false
 	}
 
@@ -154,6 +150,21 @@ func (d *thumbnailDisk) get(key previewKey) (printfile.Preview, bool) {
 	}
 
 	return printfile.Preview{Thumbnail: picture}, true
+}
+
+// getRaw returns the bytes kept for this version of this file, unchecked. The
+// caller checks them, because they were the printer's.
+func (d *thumbnailDisk) getRaw(key previewKey) ([]byte, bool) {
+	if d == nil {
+		return nil, false
+	}
+
+	raw, err := os.ReadFile(filepath.Join(d.dir, d.name(key)))
+	if err != nil {
+		return nil, false
+	}
+
+	return raw, true
 }
 
 // has reports whether anything is kept for this version, without reading it.
@@ -173,13 +184,19 @@ func (d *thumbnailDisk) has(key previewKey) bool {
 // put keeps one version's picture, or the verdict that it has none. A failed
 // write keeps nothing: the printer is asked again next time.
 func (d *thumbnailDisk) put(key previewKey, preview printfile.Preview) {
-	if d == nil {
-		return
-	}
-
 	var raw []byte
 	if preview.Thumbnail != nil {
 		raw = preview.Thumbnail.Bytes
+	}
+
+	d.putRaw(key, raw)
+}
+
+// putRaw keeps bytes for one version of one file. Empty bytes are kept too,
+// as a verdict that the version carries nothing.
+func (d *thumbnailDisk) putRaw(key previewKey, raw []byte) {
+	if d == nil {
+		return
 	}
 
 	name := d.name(key)

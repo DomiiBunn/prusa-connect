@@ -114,6 +114,15 @@ type devices struct {
 	// read by the same question as the pictures. A plane built without one
 	// asks the printer every time.
 	layouts *layoutCache
+	// layoutDisk keeps those layouts on disk beside the pictures, so a restart
+	// does not ask the printer again. A plane built without one keeps them in
+	// memory only.
+	layoutDisk *thumbnailDisk
+	// reads is the question about each file on each printer in flight, which
+	// everybody asking about that file at once waits on, under readsMu. See
+	// joinRead.
+	readsMu sync.Mutex
+	reads   map[string]*sharedRead
 	// listings is the last directory listing each printer answered. A plane
 	// built without one asks the printer every time.
 	listings *listingCache
